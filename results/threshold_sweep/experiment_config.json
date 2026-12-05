@@ -1,0 +1,24 @@
+{
+    "distances": [
+        3,
+        5,
+        7,
+        9
+    ],
+    "physical_error_rates": [
+        0.04,
+        0.06,
+        0.08,
+        0.1,
+        0.12,
+        0.14,
+        0.16,
+        0.18,
+        0.2
+    ],
+    "pilot_shots": 10000,
+    "target_relative_error": 0.2,
+    "confidence": 0.95,
+    "rounds": "equal to code distance",
+    "noise_model": "p_data = p_measurement = p"
+}

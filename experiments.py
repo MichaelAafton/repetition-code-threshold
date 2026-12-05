@@ -19,9 +19,17 @@ def run_experiment(d, rounds, p_data, p_measurement, shots):
     count = count_logical_errors(obs, pred)
     p_logical = logical_error_rate(count, shots)
     lower, upper = calculate_wilson_interval(count, shots, confidence=0.95)
-    p_logical_round = calculate_per_round_error_rate(p_logical, rounds)
+    if p_logical <= 0.5:
+        p_logical_round = calculate_per_round_error_rate(
+            p_logical, rounds
+        )
+    else:
+        p_logical_round = None
     wilson_round_lower = calculate_per_round_error_rate(lower, rounds)
-    wilson_round_upper = calculate_per_round_error_rate(upper, rounds)
+    if upper <= 0.5:
+        wilson_round_upper = calculate_per_round_error_rate(upper, rounds)
+    else:
+        wilson_round_upper = 0.5
     return {"distance": d,
             "rounds": rounds,
             "p_data": p_data,
@@ -178,7 +186,11 @@ def calculate_error_suppression(results: list[dict]) -> list[dict]:
     by_p_data: dict[float, dict[int, float]] = defaultdict(dict)
 
     for entry in results:
-        if entry.get("status") != "complete":
+        if (
+                entry.get("status") != "complete"
+                or entry.get("p_logical_round") is None
+                or entry.get("p_logical_round") <= 0
+        ):
             continue
 
         p_logical_round = entry.get("p_logical_round")
@@ -224,18 +236,6 @@ results = run_parameter_sweep(
     1000,
     0.2
 )
-
-for result in results:
-    print(
-        result["distance"],
-        result["p_data"],
-        result["status"],
-        result["p_logical_total"]
-    )
-
-suppression = calculate_error_suppression(results)
-for entry in suppression:
-    print(entry)
 
 
 def save_results(results, config, output_dir, suppression_results=None):
@@ -289,11 +289,3 @@ def save_results(results, config, output_dir, suppression_results=None):
         json.dump(convert_numpy(config), file, indent=4)
 
     return output_dir
-
-for r in results:
-    print(
-        r["p_data"],
-        r["distance"],
-        r["status"],
-        r["p_logical_round"]
-    )
