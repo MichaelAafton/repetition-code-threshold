@@ -1,12 +1,11 @@
-from statistics import NormalDist
-import math
-from matplotlib.patheffects import Normal
-from networkx import config
 import csv
 import json
-import numpy as np
-
+import math
+from collections import defaultdict
 from pathlib import Path
+from statistics import NormalDist
+
+import numpy as np
 
 from rep_code import build_memory_circuit
 from decoder import build_decoder, decode_circuit, count_logical_errors, logical_error_rate
@@ -15,33 +14,42 @@ from decoder import build_decoder, decode_circuit, count_logical_errors, logical
 def run_experiment(d, rounds, p_data, p_measurement, shots):
     circuit = build_memory_circuit(d, rounds, p_data, p_measurement)
     matching = build_decoder(circuit)
+
     det, obs, pred = decode_circuit(circuit, matching, shots)
     count = count_logical_errors(obs, pred)
+
     p_logical = logical_error_rate(count, shots)
     lower, upper = calculate_wilson_interval(count, shots, confidence=0.95)
-    if p_logical <= 0.5:
-        p_logical_round = calculate_per_round_error_rate(
-            p_logical, rounds
-        )
-    else:
-        p_logical_round = None
-    wilson_round_lower = calculate_per_round_error_rate(lower, rounds)
-    if upper <= 0.5:
-        wilson_round_upper = calculate_per_round_error_rate(upper, rounds)
-    else:
-        wilson_round_upper = 0.5
-    return {"distance": d,
-            "rounds": rounds,
-            "p_data": p_data,
-            "p_measurement": p_measurement,
-            "shots": shots,
-            "logical_errors": count,
-            "p_logical_total": p_logical,
-            "wilson_lower": lower,
-            "wilson_upper":  upper,
-            "p_logical_round": p_logical_round,
-            "wilson_round_lower": wilson_round_lower,
-            "wilson_round_upper": wilson_round_upper}
+
+    p_logical_round = (
+        calculate_per_round_error_rate(p_logical, rounds)
+        if p_logical <= 0.5 else None
+    )
+
+    wilson_round_lower = (
+        calculate_per_round_error_rate(lower, rounds)
+        if lower <= 0.5 else None
+    )
+
+    wilson_round_upper = (
+        calculate_per_round_error_rate(upper, rounds)
+        if upper <= 0.5 else None
+    )
+
+    return {
+        "distance": d,
+        "rounds": rounds,
+        "p_data": p_data,
+        "p_measurement": p_measurement,
+        "shots": shots,
+        "logical_errors": count,
+        "p_logical_total": p_logical,
+        "wilson_lower": lower,
+        "wilson_upper": upper,
+        "p_logical_round": p_logical_round,
+        "wilson_round_lower": wilson_round_lower,
+        "wilson_round_upper": wilson_round_upper
+    }
 
 def calculate_wilson_interval(logical_errors, shots, confidence=0.95):
     if shots <= 0:
@@ -69,9 +77,11 @@ def calculate_wilson_interval(logical_errors, shots, confidence=0.95):
 def calculate_per_round_error_rate(p_total, rounds):
     if not 0 <= p_total <= 0.5:
         raise ValueError("p_total must be between 0 and 0.5")
-    if rounds <= 0 and isinstance(rounds, int):
-        raise ValueError("There can't be less than 1 round")
-    p_round = (1-(1-2*p_total)**(1/rounds))/2
+
+    if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds < 1:
+        raise ValueError("rounds must be a positive integer")
+
+    p_round = (1 - (1 - 2 * p_total)**(1 / rounds)) / 2
     return p_round
 
 def calculate_relative_uncertainty(logical_errors, shots, confidence=0.95):
@@ -84,16 +94,22 @@ def calculate_relative_uncertainty(logical_errors, shots, confidence=0.95):
     return r
 
 def calculate_required_shots(p_estimate, target_relative_error, confidence=0.95):
-    if not p_estimate > 0:
-        raise ValueError("p_estimate must be greater than 0")
-    if  target_relative_error < 0:
+    if not 0 < p_estimate <= 0.5:
+        raise ValueError("p_estimate must be between 0 and 0.5")
+
+    if target_relative_error <= 0:
         raise ValueError("Target relative error must be greater than 0")
+
     if not 0 < confidence < 1:
         raise ValueError("Confidence must be between 0 and 1")
+
     x = 1 - (1 - confidence) / 2
     z = NormalDist().inv_cdf(x)
-    # Find approximate shot count
-    N = ((z**2)*(1-p_estimate))/(p_estimate*target_relative_error**2)
+
+    N = (z**2 * (1 - p_estimate)) / (
+        p_estimate * target_relative_error**2
+    )
+
     return math.ceil(N)
 
 def run_adaptive_experiment(
@@ -178,7 +194,6 @@ def run_parameter_sweep(
             results.append(result)
     return results
 
-from collections import defaultdict
 
 
 def calculate_error_suppression(results: list[dict]) -> list[dict]:
@@ -225,17 +240,6 @@ def calculate_error_suppression(results: list[dict]) -> list[dict]:
             )
 
     return suppression_records
-
-
-distances = [3, 5]
-physical_error_rates = [0.005, 0.01]
-
-results = run_parameter_sweep(
-    distances,
-    physical_error_rates,
-    1000,
-    0.2
-)
 
 
 def save_results(results, config, output_dir, suppression_results=None):

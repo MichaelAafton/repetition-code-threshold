@@ -1,7 +1,12 @@
-from networkx.algorithms.threshold import threshold_graph
 import numpy as np
-from experiments import run_parameter_sweep, calculate_error_suppression, save_results
 import matplotlib.pyplot as plt
+from pathlib import Path
+
+from experiments import (
+    run_parameter_sweep,
+    calculate_error_suppression,
+    save_results,
+)
 
 def prepare_threshold_data(results):
     grouped = {}
@@ -30,132 +35,155 @@ def prepare_threshold_data(results):
 
     return grouped
 
-def plot_threshold_curves(threshold_data):
+def plot_threshold_curves(threshold_data, distances):
     curves = {}
 
-    for dist in range(3, 10, 2):
+    for dist in distances:
         x = []
         y = []
         lower = []
         upper = []
 
-        for entry in threshold_data[dist]:
-            if (
-                    entry["p_logical_round"] is None
-                    or entry["wilson_round_lower"] is None
-                    or entry["wilson_round_upper"] is None
-            ):
-                continue
+        for entry in threshold_data.get(dist, []):
 
             x.append(entry["p_data"])
             y.append(entry["p_logical_round"])
             lower.append(entry["wilson_round_lower"])
             upper.append(entry["wilson_round_upper"])
 
-        curves[dist] = (x, y, lower, upper)
+        curves[dist] = (
+            np.array(x),
+            np.array(y),
+            np.array(lower),
+            np.array(upper),
+        )
 
     return curves
 
 
-distances = [3, 5, 7, 9]
 
-physical_error_rates = [
-    0.04, 0.06, 0.08, 0.10,
-    0.12, 0.14, 0.16, 0.18, 0.20
-]
+def main():
+    distances = [3, 5, 7, 9]
 
-pilot_shots = 10000
-target_relative_error = 0.20
-confidence = 0.95
+    physical_error_rates = [
+        0.04, 0.06, 0.08, 0.10,
+        0.12, 0.14, 0.16, 0.18, 0.20
+    ]
 
-results = run_parameter_sweep(
-    distances,
-    physical_error_rates,
-    pilot_shots,
-    target_relative_error
-)
-threshold_data = prepare_threshold_data(results)
-curves = plot_threshold_curves(threshold_data)
+    pilot_shots = 10000
+    target_relative_error = 0.20
+    confidence = 0.95
 
-for dist in range(3, 10, 2):
-    x, y, lower, upper = curves[dist]
-    x = np.array(x)
-    y = np.array(y)
-    delta_lower = y - lower
-    delta_upper = upper - y
-    yerr = [delta_lower, delta_upper]
-    plt.errorbar(x, y, yerr=yerr, marker='o', label=f"Distance d={dist}")
-plt.yscale("log")
-plt.xlabel("Physical error probability (p_data = p_measurement)")
-plt.ylabel("logical_per_round")
-plt.title("Threshold of repetition code for a fixed noise model")
-plt.legend()
-plt.grid()
-plt.show()
+    output_dir = Path("results/threshold_sweep")
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-suppression = calculate_error_suppression(results)
-L35 = []
-L57 = []
-L79 = []
-for entry in suppression:
-    if entry["distance"] == 3:
-        L35.append(entry)
+    # Run the parameter sweep
+    results = run_parameter_sweep(
+        distances,
+        physical_error_rates,
+        pilot_shots,
+        target_relative_error,
+        confidence
+    )
 
-    elif entry["distance"] == 5:
-        L57.append(entry)
+    # Prepare threshold data
+    threshold_data = prepare_threshold_data(results)
+    curves = plot_threshold_curves(threshold_data, distances)
 
-    elif entry["distance"] == 7:
-        L79.append(entry)
+    # Plot per-round logical error rates
+    fig, ax = plt.subplots()
 
-L35.sort(key=lambda x: x["p_data"])
-L57.sort(key=lambda x: x["p_data"])
-L79.sort(key=lambda x: x["p_data"])
+    for dist in distances:
+        x, y, lower, upper = curves[dist]
 
-x35 = [entry["p_data"] for entry in L35]
-y35 = [entry["lambda"] for entry in L35]
+        delta_lower = y - lower
+        delta_upper = upper - y
+        yerr = [delta_lower, delta_upper]
 
-x57 = [entry["p_data"] for entry in L57]
-y57 = [entry["lambda"] for entry in L57]
+        ax.errorbar(
+            x, y,
+            yerr=yerr,
+            marker="o",
+            label=f"Distance d={dist}"
+        )
 
-x79 = [entry["p_data"] for entry in L79]
-y79 = [entry["lambda"] for entry in L79]
-
-fig, axes = plt.subplots(3, 1, figsize=(8, 10), sharex=True)
-
-axes[0].plot(x35, y35, marker="o", label="d=3 vs d=5")
-axes[1].plot(x57, y57, marker="o", label="d=5 vs d=7")
-axes[2].plot(x79, y79, marker="o", label="d=7 vs d=9")
-
-for ax in axes:
-    ax.axhline(y=1, linestyle="--", color="black")
-    ax.set_ylabel("Lambda")
-    ax.grid(True)
+    ax.set_yscale("log")
+    ax.set_xlabel("Physical error probability (p_data = p_measurement)")
+    ax.set_ylabel("Logical error probability per round")
+    ax.set_title("Repetition-code logical error rate")
     ax.legend()
+    ax.grid()
 
-axes[2].set_xlabel("Physical error probability")
+    fig.savefig(
+        output_dir / "logical_per_round.png",
+        dpi=150,
+        bbox_inches="tight"
+    )
+    plt.show()
+    plt.close(fig)
 
-fig.suptitle("Error suppression factor vs physical error probability")
-plt.tight_layout()
-plt.show()
-'''for entry in suppression:
-    print(entry)'''
+    # Calculate error suppression
+    suppression = calculate_error_suppression(results)
 
-config = {
-    "distances": distances,
-    "physical_error_rates": physical_error_rates,
-    "pilot_shots": pilot_shots,
-    "target_relative_error": target_relative_error,
-    "confidence": confidence,
-    "rounds": "equal to code distance",
-    "noise_model": "p_data = p_measurement = p"
-}
+    comparisons = {
+        3: (3, 5),
+        5: (5, 7),
+        7: (7, 9),
+    }
 
-save_results(
-    results,
-    config,
-    "results/threshold_sweep",
-    suppression
-)
+    fig, axes = plt.subplots(3, 1, figsize=(8, 10), sharex=True)
+
+    for ax, (distance, pair) in zip(axes, comparisons.items()):
+        entries = [
+            entry for entry in suppression
+            if entry["distance"] == distance
+        ]
+        entries.sort(key=lambda entry: entry["p_data"])
+
+        x = [entry["p_data"] for entry in entries]
+        y = [entry["lambda"] for entry in entries]
+
+        ax.plot(x, y, marker="o", label=f"d={pair[0]} vs d={pair[1]}")
+        ax.axhline(y=1, linestyle="--", color="black")
+        ax.set_ylabel("Lambda")
+        ax.grid(True)
+        ax.legend()
+
+    axes[-1].set_xlabel("Physical error probability")
+
+    fig.suptitle("Error suppression factor vs physical error probability")
+    fig.tight_layout()
+
+    fig.savefig(
+        output_dir / "error_suppression.png",
+        dpi=150,
+        bbox_inches="tight"
+    )
+    plt.show()
+    plt.close(fig)
+
+    # Save experiment results and configuration
+    config = {
+        "distances": distances,
+        "physical_error_rates": physical_error_rates,
+        "pilot_shots": pilot_shots,
+        "target_relative_error": target_relative_error,
+        "confidence": confidence,
+        "rounds": "equal to code distance",
+        "noise_model": "p_data = p_measurement = p"
+    }
+
+    save_results(
+        results,
+        config,
+        str(output_dir),
+        suppression
+    )
+
+
+if __name__ == "__main__":
+    main()
+
 
 
 
