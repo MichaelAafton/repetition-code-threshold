@@ -102,7 +102,7 @@ The following figure shows the total logical error probability per experiment, w
 
 At lower physical error probabilities, larger code distances generally perform better. At higher physical error probabilities, this ordering reverses.
 
-In this exploratory dataset, the curves suggest a crossover region between approximately 0.10 and 0.14. I haven't yet performed a sufficiently refined sweep to claim a precise threshold estimate.
+Section 6 narrows this down with a refined sweep.
 
 The number of rounds equals the code distance, so the space-time shape stays fixed as the code grows. At the threshold, the total logical error rate is then roughly independent of distance, so the curves should cross there. Per-round rates would be misleading for this purpose: dividing by a number of rounds that grows with d makes larger codes look better even at threshold.
 
@@ -111,7 +111,7 @@ The number of rounds equals the code distance, so the space-time shape stays fix
 ![Refined sweep near threshold](results/threshold_refined/logical_vs_physical.png)
 
 Distances 5, 9, 13 and 17, rounds = d, about 2% relative uncertainty per point.
-The 9/13 and 13/17 curves both cross at p ≈ 0.106, and the 5/9 curves at p ≈ 0.110.
+The 5/9, 9/13 and 13/17 curves cross at p ≈ 0.111, 0.106 and 0.105 respectively.
 The crossing moves down with distance, so I read this as a finite-size estimate
 of about 0.105, not an asymptotic threshold.
 
@@ -161,6 +161,8 @@ To run a new threshold sweep:
 ```bash
 python run_threshold.py
 ```
+This runs the configured Monte Carlo experiments and saves the results under `results/threshold_sweep/`.
+
 To run the refined sweep near the threshold (about 1 minute):
 
 ```bash
@@ -168,7 +170,7 @@ python run_refined.py
 ```
 
 This saves the results under `results/threshold_refined/`.
-This runs the configured Monte Carlo experiments and saves the results under `results/threshold_sweep/`.
+
 
 To plot the results already saved in the CSV file, without running another experiment:
 
@@ -191,10 +193,10 @@ python plot.py
 - [x] Error suppression analysis.
 - [x] Initial threshold sweep for distances 3, 5, 7 and 9.
 - [x] Exploratory logical error-rate plots.
+- [x] Refine the repetition-code threshold estimate using a denser sweep and larger code distances.
 
 ### Remaining
 
-- [ ] Refine the repetition-code threshold estimate using a denser sweep and larger code distances.
 - [ ] Improve the statistical analysis of the error suppression factor.
 - [ ] Implement a surface-code memory circuit.
 - [ ] Investigate surface-code threshold behaviour.

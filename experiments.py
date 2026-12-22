@@ -97,7 +97,7 @@ def calculate_relative_uncertainty(logical_errors, shots, confidence=0.95):
 
 def calculate_required_shots(p_estimate, target_relative_error, confidence=0.95):
     if not 0 < p_estimate < 1:
-        raise ValueError("p_estimate must be strictly between 0 and 0.5")
+        raise ValueError("p_estimate must be strictly between 0 and 1")
 
     if target_relative_error <= 0:
         raise ValueError("Target relative error must be greater than 0")
