@@ -1,0 +1,31 @@
+{
+    "distances": [
+        5,
+        9,
+        13,
+        17
+    ],
+    "physical_error_rates": [
+        0.08,
+        0.09,
+        0.095,
+        0.1,
+        0.105,
+        0.11,
+        0.115,
+        0.12,
+        0.13
+    ],
+    "pilot_shots": 2000,
+    "target_relative_error": 0.02,
+    "confidence": 0.95,
+    "seed": 20261222,
+    "rounds": "equal to code distance",
+    "noise_model": "p_data = p_measurement = p",
+    "versions": {
+        "python": "3.14.11",
+        "stim": "1.16.0",
+        "pymatching": "2.4.0",
+        "numpy": "2.4.3"
+    }
+}

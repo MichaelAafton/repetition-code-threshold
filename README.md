@@ -12,20 +12,20 @@ I started with the repetition code as a relatively simple way to understand the 
 
 ## 1. Repetition code
 
-I implemented a generalised repetition-code memory circuit for odd code distances \(d\).
+I implemented a generalised repetition-code memory circuit for odd code distances $d$.
 
 The circuit contains:
-- \(d\) data qubits.
-- \(d-1\) ancilla qubits.
+- $d$ data qubits.
+- $d-1$ ancilla qubits.
 - Repeated stabiliser measurements of neighbouring data qubits.
 - Detectors constructed from changes in consecutive syndrome measurements.
 - A logical observable obtained from the final data-qubit measurements.
 
 The stabilisers are:
 
-\[
+$$
 Z_0Z_1,\quad Z_1Z_2,\quad \ldots,\quad Z_{d-2}Z_{d-1}.
-\]
+$$
 
 I use a phenomenological noise model with two parameters:
 
@@ -64,11 +64,11 @@ The framework includes:
 
 The error suppression factor is defined as:
 
-\[
+$$
 \Lambda(d,p)=\frac{\epsilon_d(p)}{\epsilon_{d+2}(p)},
-\]
+$$
 
-where \(\epsilon_d\) is the logical error probability per round for code distance \(d\).
+where $\epsilon_d$ is the logical error probability per round for code distance $d$.
 
 A value greater than one indicates that increasing the code distance improves logical performance.
 
@@ -91,9 +91,9 @@ This provided a useful validation that my circuit construction, detector definit
 
 I performed an initial parameter sweep using:
 
-- Code distances: \(d=3,5,7,9\).
+- Code distances: $d=3,5,7,9$.
 - Physical error probabilities: 0.04 to 0.20.
-- Equal data and measurement error probabilities: \(p_\text{data}=p_\text{measurement}=p\).
+- Equal data and measurement error probabilities: $p_\text{data}=p_\text{measurement}=p$.
 - Number of rounds equal to the code distance.
 
 The following figure shows the total logical error probability per experiment, with 95% Wilson confidence intervals.
@@ -104,35 +104,45 @@ At lower physical error probabilities, larger code distances generally perform b
 
 In this exploratory dataset, the curves suggest a crossover region between approximately 0.10 and 0.14. I haven't yet performed a sufficiently refined sweep to claim a precise threshold estimate.
 
-An important detail is that the number of rounds is set equal to the code distance. Therefore, the curves compare memory experiments with different numbers of rounds, rather than experiments with equal memory duration.
+The number of rounds equals the code distance, so the space-time shape stays fixed as the code grows. At the threshold, the total logical error rate is then roughly independent of distance, so the curves should cross there. Per-round rates would be misleading for this purpose: dividing by a number of rounds that grows with d makes larger codes look better even at threshold.
 
-## 6. Repository structure
+## 6. Refined threshold sweep
+
+![Refined sweep near threshold](results/threshold_refined/logical_vs_physical.png)
+
+Distances 5, 9, 13 and 17, rounds = d, about 2% relative uncertainty per point.
+The 9/13 and 13/17 curves both cross at p ≈ 0.106, and the 5/9 curves at p ≈ 0.110.
+The crossing moves down with distance, so I read this as a finite-size estimate
+of about 0.105, not an asymptotic threshold.
+
+## 7. Repository structure
 
 ```text
 repetition-code-threshold/
 │
-├── .venv/                   # Python virtual environment
-│
 ├── results/
-│   ├── commit4_smoke/       # Earlier Monte Carlo smoke-test outputs
-│   └── threshold_sweep/     # Exploratory threshold-sweep results and figures
+│   ├── commit4_smoke/         # Earlier Monte Carlo smoke-test outputs
+│   ├── threshold_sweep/       # Exploratory sweep: data, config and figures
+│   └── threshold_refined/     # Refined sweep near threshold: data, config and figure
 │
 ├── tests/
 │   ├── __init__.py
-│   ├── test_decoder.py      # Decoder tests
-│   └── test_rep_code.py     # Repetition-code circuit tests
+│   ├── test_decoder.py        # Decoder tests and Stim benchmark
+│   ├── test_experiments.py    # Statistics, seeding and adaptive-sampling tests
+│   └── test_rep_code.py       # Repetition-code circuit tests
 │
 ├── .gitignore
-├── decoder.py               # PyMatching decoder and logical-error calculations
-├── experiments.py           # Monte Carlo experiments and statistical analysis
-├── plot.py                  # Plots total logical error rates from saved results
 ├── README.md
-├── rep_code.py              # Repetition-code circuit construction
+├── decoder.py                 # PyMatching decoder and logical-error calculations
+├── experiments.py             # Monte Carlo experiments and statistical analysis
+├── plot.py                    # Plots total logical error rates from saved results
+├── rep_code.py                # Repetition-code circuit construction
 ├── requirements.txt
-├── run_threshold.py         # Runs parameter sweeps and saves results
+├── run_refined.py             # Refined sweep near threshold (d = 5, 9, 13, 17)
+└── run_threshold.py           # Exploratory sweep (d = 3, 5, 7, 9)
 ```
 
-## 7. Running the project
+## 8. Running the project
 
 Install the dependencies:
 
@@ -151,7 +161,13 @@ To run a new threshold sweep:
 ```bash
 python run_threshold.py
 ```
+To run the refined sweep near the threshold (about 1 minute):
 
+```bash
+python run_refined.py
+```
+
+This saves the results under `results/threshold_refined/`.
 This runs the configured Monte Carlo experiments and saves the results under `results/threshold_sweep/`.
 
 To plot the results already saved in the CSV file, without running another experiment:
@@ -160,7 +176,7 @@ To plot the results already saved in the CSV file, without running another exper
 python plot.py
 ```
 
-## 8. Progress and roadmap
+## 9. Progress and roadmap
 
 ### Completed
 
@@ -186,8 +202,8 @@ python plot.py
 - [ ] Compare sliding-window decoding against full-syndrome-history decoding.
 - [ ] Investigate the trade-off between logical performance and decoding throughput.
 
-## 9. AI assistance
+## 10. AI assistance
 
 I used ChatGPT as a supplementary learning and development tool throughout this project. I used it to discuss quantum error-correction concepts, understand statistical methods, debug implementation issues, review code and help structure parts of the project.
-
+I also used Claude to review the code. It identified that per-round curves overestimate the threshold, and it drafted the seeding code, run_refined.py and tests/test_experiments.py.
 I reviewed and tested the implementation as I developed it, and used the project as an opportunity to understand the underlying physics, mathematics and computational methods rather than simply obtaining working code.

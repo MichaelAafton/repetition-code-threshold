@@ -20,5 +20,12 @@
     "target_relative_error": 0.2,
     "confidence": 0.95,
     "rounds": "equal to code distance",
-    "noise_model": "p_data = p_measurement = p"
+    "noise_model": "p_data = p_measurement = p",
+    "seed": 20261222,
+    "versions": {
+        "python": "3.14.11",
+        "stim": "1.16.0",
+        "pymatching": "2.4.0",
+        "numpy": "2.4.3"
+    }
 }
