@@ -1,6 +1,8 @@
 import csv
 import json
 import math
+import platform
+from importlib.metadata import version
 from collections import defaultdict
 from pathlib import Path
 from statistics import NormalDist
@@ -11,15 +13,15 @@ from rep_code import build_memory_circuit
 from decoder import build_decoder, decode_circuit, count_logical_errors, logical_error_rate
 
 
-def run_experiment(d, rounds, p_data, p_measurement, shots):
+def run_experiment(d, rounds, p_data, p_measurement, shots, confidence=0.95, seed=None):
     circuit = build_memory_circuit(d, rounds, p_data, p_measurement)
     matching = build_decoder(circuit)
 
-    det, obs, pred = decode_circuit(circuit, matching, shots)
+    det, obs, pred = decode_circuit(circuit, matching, shots, seed=seed)
     count = count_logical_errors(obs, pred)
 
     p_logical = logical_error_rate(count, shots)
-    lower, upper = calculate_wilson_interval(count, shots, confidence=0.95)
+    lower, upper = calculate_wilson_interval(count, shots, confidence)
 
     p_logical_round = (
         calculate_per_round_error_rate(p_logical, rounds)
@@ -94,8 +96,8 @@ def calculate_relative_uncertainty(logical_errors, shots, confidence=0.95):
     return r
 
 def calculate_required_shots(p_estimate, target_relative_error, confidence=0.95):
-    if not 0 < p_estimate <= 0.5:
-        raise ValueError("p_estimate must be between 0 and 0.5")
+    if not 0 < p_estimate < 1:
+        raise ValueError("p_estimate must be strictly between 0 and 0.5")
 
     if target_relative_error <= 0:
         raise ValueError("Target relative error must be greater than 0")
@@ -112,12 +114,19 @@ def calculate_required_shots(p_estimate, target_relative_error, confidence=0.95)
 
     return math.ceil(N)
 
+def make_seeds(seed, n):
+    if seed is None:
+        return [None] * n
+    state = np.random.SeedSequence(seed).generate_state(n, dtype=np.uint64)
+    return [int(s) >> 1 for s in state]  # keep below 2**63
+
 def run_adaptive_experiment(
     d, rounds, p_data, p_measurement,
     pilot_shots, target_relative_error,
-    confidence=0.95, max_pilot_shots=10000):
+    confidence=0.95, max_pilot_shots=10000, seed=None):
+    seeds = iter(make_seeds(seed, 64))
     pilot_result = run_experiment(
-        d, rounds, p_data, p_measurement, pilot_shots)
+        d, rounds, p_data, p_measurement, pilot_shots, confidence, next(seeds))
 
     total_pilot_shots = pilot_shots
     logical_errors = pilot_result["logical_errors"]
@@ -126,7 +135,7 @@ def run_adaptive_experiment(
         pilot_shots = min(pilot_shots * 2, max_pilot_shots)
 
         pilot_result = run_experiment(
-            d, rounds, p_data, p_measurement, pilot_shots
+            d, rounds, p_data, p_measurement, pilot_shots, confidence, next(seeds)
         )
 
         total_pilot_shots += pilot_shots
@@ -156,7 +165,7 @@ def run_adaptive_experiment(
 
     # Independent production experiment
     re1 = run_experiment(
-        d, rounds, p_data, p_measurement, required_shots
+        d, rounds, p_data, p_measurement, required_shots, confidence, next(seeds)
     )
 
     production_errors = re1["logical_errors"]
@@ -186,11 +195,14 @@ def run_adaptive_experiment(
 def run_parameter_sweep(
     distances, physical_error_rates,
     pilot_shots, target_relative_error,
-    confidence=0.95):
+    confidence=0.95, max_pilot_shots=10000, seed=None):
     results = []
+    point_seeds = iter(make_seeds(seed, len(distances) * len(physical_error_rates)))
     for d in distances:
         for p in physical_error_rates:
-            result = run_adaptive_experiment(d, d, p, p, pilot_shots, target_relative_error, confidence)
+            result = run_adaptive_experiment(
+                d, d, p, p, pilot_shots, target_relative_error,
+                confidence, max_pilot_shots, next(point_seeds))
             results.append(result)
     return results
 
@@ -241,6 +253,11 @@ def calculate_error_suppression(results: list[dict]) -> list[dict]:
 
     return suppression_records
 
+def get_versions():
+    versions = {"python": platform.python_version()}
+    for package in ("stim", "pymatching", "numpy"):
+        versions[package] = version(package)
+    return versions
 
 def save_results(results, config, output_dir, suppression_results=None):
     output_dir = Path(output_dir)

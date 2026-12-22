@@ -26,9 +26,10 @@ def load_results(csv_path):
     return results
 
 
-def plot_logical_error_rates(results, output_path):
+def plot_logical_error_rates(results, output_path, yscale="log"):
+    results = [row for row in results
+               if row.get("status", "complete") == "complete"]
     fig, ax = plt.subplots(figsize=(8, 6))
-
     distances = sorted({row["distance"] for row in results})
 
     for distance in distances:
@@ -59,7 +60,7 @@ def plot_logical_error_rates(results, output_path):
             label=f"d = {distance}",
         )
 
-    ax.set_yscale("log")
+    ax.set_yscale(yscale)
     ax.set_xlabel("Physical error probability (p_data = p_measurement)")
     ax.set_ylabel("Logical error probability per experiment")
     ax.set_title("Repetition-code logical error rate")

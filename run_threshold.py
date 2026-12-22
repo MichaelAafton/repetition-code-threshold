@@ -5,8 +5,9 @@ from pathlib import Path
 from experiments import (
     run_parameter_sweep,
     calculate_error_suppression,
-    save_results,
+    save_results, get_versions
 )
+from plot import plot_logical_error_rates
 
 def prepare_threshold_data(results):
     grouped = {}
@@ -73,6 +74,7 @@ def main():
     pilot_shots = 10000
     target_relative_error = 0.20
     confidence = 0.95
+    seed = 20261222
 
     output_dir = Path("results/threshold_sweep")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -83,7 +85,8 @@ def main():
         physical_error_rates,
         pilot_shots,
         target_relative_error,
-        confidence
+        confidence,
+        seed=seed
     )
 
     # Prepare threshold data
@@ -170,7 +173,9 @@ def main():
         "target_relative_error": target_relative_error,
         "confidence": confidence,
         "rounds": "equal to code distance",
-        "noise_model": "p_data = p_measurement = p"
+        "noise_model": "p_data = p_measurement = p",
+        "seed": seed,
+        "versions": get_versions()
     }
 
     save_results(
@@ -179,6 +184,7 @@ def main():
         str(output_dir),
         suppression
     )
+    plot_logical_error_rates(results, output_dir / "logical_vs_physical.png")
 
 
 if __name__ == "__main__":
